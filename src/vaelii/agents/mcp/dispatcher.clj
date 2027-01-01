@@ -21,6 +21,7 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [vaelii.agents.mcp.audit :as audit]
+            [vaelii.agents.mcp.program :as program]
             [vaelii.agents.mcp.session :as session]
             [vaelii.agents.mcp.verbs :as verbs]
             [vaelii.core :as v])
@@ -285,6 +286,15 @@
                                   :asserted-only (true? (get params "asserted_only" false))
                                   :limit         (when (and (integer? limit) (pos? limit)) limit)}))
 
+    "run"
+    ;; The text is recorded whole, unparsed.  Text the verb refuses unread (not a string,
+    ;; or over the size limit) is recorded null, and the completion says rejected.
+    (let [text (get params "program")]
+      (audit/authenticated-input "run"
+                                 {:program (when (and (string? text)
+                                                      (<= (count text) (:max-chars program/limits)))
+                                             text)}))
+
     (audit/untrusted-input
      {:raw-sha256   (str "sha256:" (apply str (repeat 64 "0")))
       :byte-length  0
@@ -311,6 +321,8 @@
                        "matching"
                        {:rows      (:rows result)
                         :truncated (:truncated result)}
+                       "run"
+                       {:reads (:reads result)}
                        result)]
       (audit/result-summary verb translated))))
 

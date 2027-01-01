@@ -9,9 +9,9 @@ attempted which operation, against which fork, when, and what the server knows
 about its outcome. The witness is an append-only journal outside the fork
 lifecycle. Ordinary MCP sessions cannot inspect or mutate it.
 
-The journal records all six v1 verbs (`assert`, `unassert`,
-`unassert_handle`, `query`, `argue`, and `matching`) and every denial. The
-first three may mutate a fork; `query`, `argue`, and `matching` are reads.
+The journal records all seven v1 verbs (`assert`, `unassert`,
+`unassert_handle`, `query`, `argue`, `matching`, and `run`) and every denial. The
+first three may mutate a fork; `query`, `argue`, `matching`, and `run` are reads.
 
 This design follows an established durable-journal discipline and a
 separated audit plane: the audit record is its own append-only store,
@@ -65,8 +65,8 @@ boundary.
 
 An Attempt adds:
 
-- `verb`: one of the six verb names (`matching` was added after the original
-  five were frozen; the record shape is unchanged).
+- `verb`: one of the seven verb names (`matching` and `run` were added after the
+  original five were frozen; the record shape is unchanged).
 - `auth_status`: `authenticated`, `missing`, `invalid`, `binding_missing`, or
   `fork_unavailable`.
 - `principal`, `session_id`, and `fork_id`: server-resolved strings when known,
@@ -86,8 +86,11 @@ Authenticated input variants:
 | `query` | `goal_edn`, `context_edn`, `include_justification` boolean |
 | `argue` | `closed_goal_edn`, `context_edn` |
 | `matching` | `pattern_edn`, `context_edn`, `asserted_only` boolean, `limit` positive integer or null |
+| `run` | `program`, the text as sent, or null for text refused unread |
 
-The `*_edn` fields contain normalized EDN values, not caller text.
+The `*_edn` fields contain normalized EDN values, not caller text. `run`'s
+`program` is caller text, kept whole: a program is at most 200,000 characters, and
+a longer one, or a value that is no string, is refused unread and recorded as null.
 
 Known limitation (`matching`): the dispatcher builds the `matching` Attempt
 from its own read of the arguments, recording a malformed `asserted_only` as
@@ -140,8 +143,9 @@ Successful result summaries are:
 | `query` | `answer_count`, `justifications_requested` boolean |
 | `argue` | `verdict`, `for_proof_present`, `against_proof_present` |
 | `matching` | `row_count`, `truncated` boolean |
+| `run` | `read_count`, `proven_count` (reads whose answer is proven) |
 
-Full query answers, matching rows, bindings, and proof bodies do not enter
+Full query answers, matching rows, `run` answers, bindings, and proof bodies do not enter
 the journal.
 Created exception handles do: they are needed both for useful receipts and for
 causal recovery evidence.

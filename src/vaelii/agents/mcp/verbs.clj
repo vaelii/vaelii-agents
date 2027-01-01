@@ -1,8 +1,8 @@
 ;; SPDX-License-Identifier: Apache-2.0
 ;; Copyright © 2026 Vaelii LLC and the Vaelii contributors.
 (ns vaelii.agents.mcp.verbs
-  "The six MCP verb tools — `assert`, `unassert`, `unassert-handle`, `query`,
-  `argue`, `matching` — the write-and-read surface an MCP client reaches a fork KB through.
+  "The seven MCP verb tools — `assert`, `unassert`, `unassert-handle`, `query`,
+  `argue`, `matching`, `run` — the write-and-read surface an MCP client reaches a fork KB through.
 
   Each verb is a map → map function: JSON-shaped input (string keys, EDN values
   carried as strings) → a Clojure result map the transport serializes to JSON.
@@ -11,7 +11,8 @@
 
   **Fork injection.**  Every verb receives the fork KB through the dynamic var
   `*mcp-kb*`, which the MCP server binds per request.  The verbs never see the
-  base KB directly; the fork's overlay isolates their writes.
+  base KB directly; the fork's overlay isolates their writes.  `run` neither reads nor
+  writes the fork: its program runs on a KB of its own (`vaelii.agents.mcp.program`).
 
   **Strength cap.**  An MCP client may assert at `:default` only — never
   `:monotonic`.  The cap is enforced here, before the call reaches `vaelii.core`,
@@ -28,6 +29,7 @@
             [clojure.string :as str]
             [clojure.walk :as walk]
             [vaelii.agents.engine :as eh]
+            [vaelii.agents.mcp.program :as program]
             [vaelii.core :as v]))
 
 ;; ---- fork injection -------------------------------------------------------
@@ -902,26 +904,56 @@
     (catch Throwable t
       (server-error t))))
 
+;; ---- verb: run --------------------------------------------------------------
+
+(defn verb-run
+  "Run the text of a run file (`.vae`) on a KB made for this call, and answer its reads
+  (`program/run-program`).  The bound fork is neither read nor written.
+
+  Input:  {\"program\" \"(dog Rex)\\n#show (dog ?x)\"}
+  Output: {:reads [{:line 2 :directive \"show\" :pattern \"(dog ?x)\" :context \"CxMain\"
+                    :answers [\"(dog Rex)\"] :truncated false :status \"complete\"
+                    :proven true}]}
+  A refusal carries `:line` when it is about one line of the program."
+  [input]
+  (if *mcp-kb*
+    (program/run-program (get input "program"))
+    (mcp-error "unauthorized" "no MCP KB bound")))
+
 ;; ---- dispatch table --------------------------------------------------------
 
 (def verbs
-  "The six MCP verbs, keyed by their wire name."
+  "The seven MCP verbs, keyed by their wire name."
   {"assert"          verb-assert
    "unassert"        verb-unassert
    "unassert_handle" verb-unassert-handle
    "query"           verb-query
    "argue"           verb-argue
-   "matching"        verb-matching})
+   "matching"        verb-matching
+   "run"             verb-run})
 
 (def read-verbs
   "Wire names of the verbs that never mutate the fork. The dispatcher records
   their successful completions with effect \"none\"."
-  #{"query" "argue" "matching"})
+  #{"query" "argue" "matching" "run"})
 
 ;; ---- tool schemas (for MCP tool listing) -----------------------------------
 
+(def run-example
+  "The complete program the `run` tool description shows."
+  (str/join
+   "\n"
+   ["#context CxJobs"
+    "(worker Ann)" "(worker Bob)" "(job Paint)" "(job Mow)"
+    "(costOf Ann Paint 1)" "(costOf Ann Mow 3)" "(costOf Bob Paint 2)" "(costOf Bob Mow 2)"
+    "(set/assumptionRule (implies (and (worker ?p) (job ?t)) (does ?p ?t)))"
+    "(asp/atLeast 1 ?p (does ?p ?t))"
+    "(asp/atMost 1 ?t (does ?p ?t))"
+    "(asp/minimize 1 ?w (and (does ?p ?t) (costOf ?p ?t ?w)))"
+    "#model (does ?p ?t)"]))
+
 (def schemas
-  "The six verb schemas in MCP tool-list format."
+  "The seven verb schemas in MCP tool-list format."
   [{"name"         "assert"
     "description"  (str "Assert a sentence in a context. The sentence is stored as a "
                         "belief in the fork KB at :default strength (never monotonic). "
@@ -1005,6 +1037,38 @@
                                                                      matching-default-limit ", max " matching-max-limit
                                                                      "). truncated is true when more exist.")}}
                    "required"   ["pattern" "context"]
+                   "additionalProperties" false}}
+
+   {"name"         "run"
+    "description"
+    (str "Solve a planning, scheduling, routing or assignment problem, or try out rules, by "
+         "running a whole program on a KB made for this call. Nothing is stored, and the "
+         "program sees none of your facts: state every fact it needs.\n"
+         "Example, one worker per job at the lowest total cost:\n"
+         run-example
+         "\nset/assumptionRule offers each matching head as a choice. (asp/atMost N ?v P) and "
+         "(asp/atLeast N ?v P) bound how many ?v satisfy P, for each value of P's other "
+         "variables that some choice has. (set/hardConstraint (implies CONDITION (label ?x))) "
+         "forbids CONDITION. asp/minimize adds up the integers ?w. (set/inertRule (set/solveRule "
+         "(implies BODY HEAD))) derives HEAD from choices, recursion included.\n"
+         "Names: individuals Capitalized, one-argument predicates snake_case, other predicates "
+         "camelCase, contexts CxName.\n"
+         "Reads: #model one best answer, #models all best, #brave facts in some best answer, "
+         "#cautious facts in every best answer, #show what ordinary rules derive, #truth one "
+         "fact. A line #solve {:time-limit 5} lowers the seconds of the solves after it.\n"
+         "proven true: the answer is complete, and a cost is the optimum. proven false on an "
+         "answer with a cost: good, not proven best.\n"
+         "To get a proof, shrink the search. One 12-city round trip, best 941: a stop number "
+         "per city gave 1106, unproven. Choosing legs directly gave 1100, unproven. Also "
+         "ruling out the mirror-image trip gave 1044, unproven. Also subtracting the cost "
+         "every trip must pay, and minimizing only what is left, gave 941, proven, in about "
+         "0.1 s. Add the subtracted cost back for the total.")
+    "inputSchema" {"type"       "object"
+                   "properties" {"program" {"type"        "string"
+                                            "description" (str "The program text, at most "
+                                                               (:max-chars program/limits)
+                                                               " characters. #include, do/ forms and expt are refused.")}}
+                   "required"   ["program"]
                    "additionalProperties" false}}])
 
 ;; ---- dispatch ---------------------------------------------------------------

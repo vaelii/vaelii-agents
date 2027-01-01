@@ -8,6 +8,17 @@ A breaking change here is one to a public var's arglists or return shape, to the
 `Provider` protocol's method set (`vaelii.agents.surface-test` freezes it), to an
 environment variable's name or unset default, or to the set of tools a model is offered.
 
+## Unreleased
+
+### Added
+
+- **An MCP verb, `run`**: a client sends the text of a run file (`.vae`), and the server runs
+  it on a KB made for that call and answers each of its reads, with `:proven` saying whether
+  a solve's answer is the optimum or the best found before a limit. `#include`, `do/` forms
+  and `expt` are refused, a run is held to 30 s and 200,000 characters, and two parts of a
+  run that read no clock are named in the page. The audit journal's closed verb set gains
+  `run`. ([docs/mcp.md § Running a program](docs/mcp.md#running-a-program))
+
 ## 0.35.0 — 2026-11-24 — "the read tools of core 0.35.0, and MCP verbs that read belief"
 
 Requires core 0.35.0, and every read tool answers as core 0.35.0 does (its changelog lists

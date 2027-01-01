@@ -23,5 +23,20 @@
     "name": "matching-completion-v1",
     "canonical": "{\"operation_id\":\"123e4567-e89b-12d3-a456-426614174000\",\"outcome\":{\"effect\":\"none\",\"result_summary\":{\"row_count\":1,\"tag\":\"matching\",\"truncated\":false},\"tag\":\"succeeded\"},\"record_type\":\"completion\",\"schema_version\":1}",
     "sha256": "sha256:3b919678a4131fc976845584a0d8de3c7aa51b7fa0d6010dda2fdf2cc73e27c6"
+  },
+  {
+    "name": "run-input-v1",
+    "canonical": "{\"program\":\"(dog Rex)\\n#show (dog ?x)\",\"tag\":\"run\"}",
+    "sha256": "sha256:6fa6c2970b3e38fe88de67af7848ea1f0cd3835670b436ebc8daedc9c1ffe00d"
+  },
+  {
+    "name": "authenticated-run-attempt-v1",
+    "canonical": "{\"auth_status\":\"authenticated\",\"correlation_id\":null,\"fork_id\":\"fork-9\",\"input\":{\"program\":\"(dog Rex)\\n#show (dog ?x)\",\"tag\":\"run\"},\"input_digest\":\"sha256:6fa6c2970b3e38fe88de67af7848ea1f0cd3835670b436ebc8daedc9c1ffe00d\",\"operation_id\":\"123e4567-e89b-12d3-a456-426614174000\",\"principal\":\"agent:quill\",\"record_type\":\"attempt\",\"schema_version\":1,\"session_id\":\"session-7\",\"verb\":\"run\"}",
+    "sha256": "sha256:a1a056a4382c4dddad9d999e06ab3db5e0b7b8bf9cea7c9650376e6037256254"
+  },
+  {
+    "name": "run-completion-v1",
+    "canonical": "{\"operation_id\":\"123e4567-e89b-12d3-a456-426614174000\",\"outcome\":{\"effect\":\"none\",\"result_summary\":{\"proven_count\":1,\"read_count\":1,\"tag\":\"run\"},\"tag\":\"succeeded\"},\"record_type\":\"completion\",\"schema_version\":1}",
+    "sha256": "sha256:446cc749b5d835624eb12a9ec4973f66d689946792ef41e47465860af614d34c"
   }
 ]

@@ -17,7 +17,8 @@ protocol-specific code; this artifact does.
 | namespace | what it holds |
 |-----------|---------------|
 | `vaelii.agents.mcp.server` | the MCP server's production entry point: startup ordering, custody checks, wiring |
-| `vaelii.agents.mcp.verbs` | the six MCP verb tools (`assert`, `unassert`, `unassert_handle`, `query`, `argue`, `matching`) a client writes a fork KB through |
+| `vaelii.agents.mcp.verbs` | the seven MCP verb tools: `assert`, `unassert`, `unassert_handle`, `query`, `argue` and `matching`, which a client writes and reads a fork KB through, and `run` |
+| `vaelii.agents.mcp.program` | `run`: a run file's text, run on a KB made for the call, with the solver's answer and whether it is proven |
 | `vaelii.agents.mcp.dispatcher` | transport-neutral JSON-RPC dispatch, the durable audit sink, and effect fencing |
 | `vaelii.agents.mcp.session` | the session/fork/authority registry: durable, linearizable revocation and lease expiry |
 | `vaelii.agents.mcp.audit` | pure v1 audit-record construction, validation, normalization and hashing |

@@ -11,6 +11,7 @@
             [vaelii.agents.mcp.dispatcher :as dispatcher]
             [vaelii.agents.mcp.http-transport :as http]
             [vaelii.agents.mcp.overlay :as overlay]
+            [vaelii.agents.mcp.program :as program]
             [vaelii.agents.mcp.session :as session]
             [vaelii.core :as v]
             [vaelii.starter :as starter]
@@ -191,6 +192,9 @@
               (println (str "browser: listening on " (:host browser-opts) ":" (:port browser-opts)
                             (when (eh/public-bind? (:host browser-opts))
                               " (bearer token required)")))))
+          ;; 6c. Load the base a `run` program starts from unless it names another, off this
+          ;; thread, so a `run` call waits for it only when the call comes first.
+          (program/start-base! 'core)
           ;; 7. Start HTTP transport
           (http/start-http!
            {:port           (or (:port opts) (:port cfg) 3000)
