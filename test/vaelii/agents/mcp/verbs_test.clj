@@ -1,7 +1,7 @@
 ;; SPDX-License-Identifier: Apache-2.0
 ;; Copyright © 2026 Vaelii LLC and the Vaelii contributors.
 (ns vaelii.agents.mcp.verbs-test
-  "Tests for the six MCP verb tools (`vaelii.agents.mcp.verbs`).
+  "Tests for the seven MCP verb tools (`vaelii.agents.mcp.verbs`).
 
   Each test creates a fresh KB, forks it, and exercises the verb through the
   fork — the same path the MCP server takes.  The cross-fork except test
@@ -1107,10 +1107,10 @@
 
 (deftest matching-is-dispatched-and-listed
   (is (contains? verbs/verbs "matching"))
-  (is (= #{"assert" "unassert" "unassert_handle" "query" "argue" "matching"}
+  (is (= #{"assert" "unassert" "unassert_handle" "query" "argue" "matching" "run"}
          (set (keys verbs/verbs))
          (set (map #(get % "name") verbs/schemas)))
-      "the dispatch table and the tool list name the same six verbs")
+      "the dispatch table and the tool list name the same seven verbs")
   (let [s (some #(when (= "matching" (get % "name")) %) verbs/schemas)]
     (is (= ["pattern" "context"] (get-in s ["inputSchema" "required"])))
     (is (= #{"pattern" "context" "asserted_only" "limit"}
@@ -1167,7 +1167,7 @@
         "engine grammar under :tree is exempt"))
   (testing "tool schemas carry no kebab keys"
     (is (empty? (kebab-keys verbs/schemas))))
-  (testing "live results from all six verbs carry no kebab keys"
+  (testing "live results from all seven verbs carry no kebab keys"
     (with-fork [fk]
       (with-verb-kb fk
         (tu/with-terms [wirePred WireWhiskerton]
@@ -1178,12 +1178,14 @@
                                             "include_justification" true})
                 argued   (verbs/verb-argue {"closed_goal" s "context" "CxWell"})
                 matched  (verbs/verb-matching {"pattern" s "context" "CxWell"})
+                ran      (verbs/verb-run {"program" (str s "\n#show " s)})
                 unassert (verbs/verb-unassert {"sentence" s "context" "CxWell"})
                 by-hand  (verbs/verb-unassert-handle
                           {"sentex_handle" (:handle asserted)})
                 errored  (verbs/verb-assert {"sentence" "(((" "context" "CxWell"})]
             (doseq [[label r] [["assert" asserted] ["query" queried]
                                ["argue" argued] ["matching" matched]
+                               ["run" ran]
                                ["unassert" unassert]
                                ["unassert_handle" by-hand] ["error" errored]]]
               (is (empty? (kebab-keys r))

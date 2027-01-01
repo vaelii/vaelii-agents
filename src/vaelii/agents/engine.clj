@@ -19,8 +19,11 @@
   `vaelii.core` does not expose a single call for. The vars below are that reach, one
   per engine fn the server calls outside `vaelii.core`:
   [[require-token!]], [[api-token]] and [[public-bind?]] (`vaelii.host.guard`);
-  [[register-cache]] (`vaelii.impl.caches`); [[read-forms]] and [[load-entries!]]
-  (`vaelii.impl.io.text`); [[context?]] and [[literals]] (`vaelii.impl.naming`);
+  [[register-cache]] and [[heap-critical?]] (`vaelii.impl.caches`); [[read-forms]], [[form-spans]] and
+  [[load-entries!]] (`vaelii.impl.io.text`); [[run-directives]] and [[read-run-file]]
+  (`vaelii.host.run`); [[load-upper-files]] (`vaelii.host.core-context`);
+  [[asp-time-limit]] and [[asp-solve-limit]] (`vaelii.impl.config`);
+  [[context?]] and [[literals]] (`vaelii.impl.naming`);
   [[ist-parts]] and [[storage-context]] (`vaelii.impl.assert-entry`);
   [[soft-priority-surface?]], [[cardinality-surface?]], [[minimize-surface?]],
   [[split-exceptWhen]], [[inner-rule]] and [[expand-rule]] (`vaelii.impl.rules`);
@@ -32,10 +35,13 @@
   is a candidate for a `vaelii.core` read a write-verb author would otherwise have to
   duplicate (see this repo's README, \"Reaching into the engine\", and docs/mcp.md,
   \"Engine reach\", which proposes the `vaelii.core` entry point)."
-  (:require [vaelii.host.guard :as guard]
+  (:require [vaelii.host.core-context :as core-context]
+            [vaelii.host.guard :as guard]
+            [vaelii.host.run :as run]
             [vaelii.host.serve :as serve]
             [vaelii.impl.assert-entry :as assert-entry]
             [vaelii.impl.caches :as caches]
+            [vaelii.impl.config :as config]
             [vaelii.impl.io.text :as text]
             [vaelii.impl.naming :as naming]
             [vaelii.impl.resolution :as resolution]
@@ -88,6 +94,11 @@
   body-limit as a configuration entry, not a cache, so the census accounts for it."
   caches/register-cache)
 
+(def heap-critical?
+  "`vaelii.impl.caches/heap-critical?` — true when the last collection left the old
+  generation nearly full.  `vaelii.agents.mcp.program` stops a run there."
+  caches/heap-critical?)
+
 ;; ---- vaelii.impl.io.text: the text-KB file loader -----------------------------
 
 (def read-forms
@@ -102,6 +113,40 @@
   further down; the same loader `vaelii.core/load-text!` and the starter use.
   `vaelii.agents.mcp.overlay` loads every overlay file's forms through it."
   text/load-entries!)
+
+;; ---- run files: vaelii.host.run, and what a run starts from ------------------
+
+(def form-spans
+  "`vaelii.impl.io.text/form-spans` — every form and top-level directive of a text, with
+  the lines each opens and closes on.  It opens its source with `io/reader`, so a caller
+  holding text passes a `Reader` over it: a string is opened as a path."
+  text/form-spans)
+
+(def run-directives
+  "`vaelii.host.run/directives` — every directive a run file may hold, each with the kind of
+  argument it takes."
+  run/directives)
+
+(def read-run-file
+  "`vaelii.host.run/read-run-file` — the run file at a path as `{:base :entries :reads
+  :files}`.  It opens every file an `#include` names, so `vaelii.agents.mcp.program` refuses
+  an `#include` before it calls this."
+  run/read-run-file)
+
+(def load-upper-files
+  "`vaelii.host.core-context/load-into` — asserts the upper ontology into a KB, or the
+  upper files named."
+  core-context/load-into)
+
+(def asp-time-limit
+  "`vaelii.impl.config/asp-time-limit` — the seconds one solve may run on this server; 0
+  sets no limit."
+  config/asp-time-limit)
+
+(def asp-solve-limit
+  "`vaelii.impl.config/asp-solve-limit` — the conflicts one solve may spend on this server;
+  0 sets no limit."
+  config/asp-solve-limit)
 
 ;; ---- vaelii.impl.naming: context and literal-position vocabulary -------------
 

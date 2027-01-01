@@ -11,7 +11,8 @@
   (let [vectors (json/parse-string (slurp "test-resources/audit_golden_vectors.json"))]
     (is (= ["assert-input-v1" "authenticated-assert-attempt-v1"
             "matching-input-v1" "authenticated-matching-attempt-v1"
-            "matching-completion-v1"]
+            "matching-completion-v1"
+            "run-input-v1" "authenticated-run-attempt-v1" "run-completion-v1"]
            (mapv #(get % "name") vectors)))
     (doseq [vector vectors]
       (is (= (get vector "sha256")
@@ -354,6 +355,50 @@
     (doseq [[vname record] [["matching-input-v1" input]
                             ["authenticated-matching-attempt-v1" attempt]
                             ["matching-completion-v1" completion]]]
+      (is (= (get-in by-name [vname "canonical"]) (audit/canonical-json record))
+          (str vname " canonical bytes"))
+      (is (= (get-in by-name [vname "sha256"]) (audit/sha256 record))
+          (str vname " digest")))))
+
+(deftest run-is-an-audited-read
+  (testing "an attempt carries the program text as sent, or null for text the verb refuses unread"
+    (is (= {"tag" "run" "program" "(dog Rex)\n#show (dog ?x)"}
+           (audit/authenticated-input "run" {:program "(dog Rex)\n#show (dog ?x)"})))
+    (is (= {"tag" "run" "program" nil} (audit/authenticated-input "run" {:program nil})))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"must be a string"
+                          (audit/authenticated-input "run" {:program 3}))))
+  (testing "a completion counts the reads and the proven ones, and holds no answer"
+    (is (= {"tag" "run" "read_count" 2 "proven_count" 1}
+           (audit/result-summary "run" {:reads [{:proven true :answers ["(dog Rex)"]}
+                                                {:proven false}]})))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"proven count"
+                          (audit/completion
+                           {:operation-id operation-id
+                            :outcome {"tag" "succeeded" "effect" "none"
+                                      "result_summary" {"tag" "run" "read_count" 1
+                                                        "proven_count" 2}}})))))
+
+(deftest run-golden-vectors-are-what-the-constructors-produce
+  (let [by-name (into {} (map (juxt #(get % "name") identity))
+                      (json/parse-string (slurp "test-resources/audit_golden_vectors.json")))
+        input   (audit/authenticated-input "run" {:program "(dog Rex)\n#show (dog ?x)"})
+        attempt (audit/attempt
+                 {:operation-id operation-id
+                  :verb "run"
+                  :auth-status "authenticated"
+                  :principal "agent:quill"
+                  :session-id "session-7"
+                  :fork-id "fork-9"
+                  :input input})
+        completion (audit/completion
+                    {:operation-id operation-id
+                     :outcome {"tag" "succeeded"
+                               "effect" "none"
+                               "result_summary" (audit/result-summary
+                                                 "run" {:reads [{:proven true}]})}})]
+    (doseq [[vname record] [["run-input-v1" input]
+                            ["authenticated-run-attempt-v1" attempt]
+                            ["run-completion-v1" completion]]]
       (is (= (get-in by-name [vname "canonical"]) (audit/canonical-json record))
           (str vname " canonical bytes"))
       (is (= (get-in by-name [vname "sha256"]) (audit/sha256 record))

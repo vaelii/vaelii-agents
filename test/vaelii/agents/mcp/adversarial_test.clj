@@ -807,8 +807,8 @@
         (is (= (:session-id sess) (get attempt "session_id")))
         (is (= "p" (get attempt "fork_id")))))))
 
-;; D5: audit covers all six verbs and transport denials
-(deftest audit-covers-transport-denials-and-six-verbs
+;; D5: audit covers all seven verbs and transport denials
+(deftest audit-covers-transport-denials-and-seven-verbs
   (let [records (atom [])
         sink (reify dispatcher/AuditSink
                (record! [_ event] (swap! records conj event))
@@ -847,22 +847,23 @@
                          {"name" "argue" "arguments" {"closed_goal" "(dog Muffet)"
                                                       "context" "CxWell"}}
                          {"name" "matching" "arguments" {"pattern" "(dog ?x)"
-                                                         "context" "CxWell"}}]]
+                                                         "context" "CxWell"}}
+                         {"name" "run" "arguments" {"program" "(dog Rex)\n#show (dog ?x)"}}]]
         (dispatcher/dispatch
          {"jsonrpc" "2.0" "id" 1 "method" "tools/call" "params" verb-call}
          sess))
       ;; Each verb should produce attempt + completion = 2 records
-      ;; 6 verbs × 2 = 12 records
-      (is (= 12 (count @records))
-          "all six verbs must produce both attempt and completion")
+      ;; 7 verbs × 2 = 14 records
+      (is (= 14 (count @records))
+          "all seven verbs must produce both attempt and completion")
       ;; Count alone cannot distinguish success from unknown-tool rejection:
-      ;; every completion must be a success, and the six attempts must name
-      ;; the six real verbs.
+      ;; every completion must be a success, and the seven attempts must name
+      ;; the seven real verbs.
       (let [attempts    (filter #(= "attempt" (get % "record_type")) @records)
             completions (filter #(= "completion" (get % "record_type")) @records)]
-        (is (= #{"assert" "unassert" "unassert_handle" "query" "argue" "matching"}
+        (is (= #{"assert" "unassert" "unassert_handle" "query" "argue" "matching" "run"}
                (set (map #(get % "verb") attempts)))
-            "attempts must cover the six real verb names")
+            "attempts must cover the seven real verb names")
         (is (every? #(= "succeeded" (get-in % ["outcome" "tag"])) completions)
             "every verb completion must be succeeded, not rejected")
         ;; unassert_handle must have real effect: it withdraws the sentex

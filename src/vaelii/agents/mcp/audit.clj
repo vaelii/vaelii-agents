@@ -15,7 +15,7 @@
 (def schema-version 1)
 
 (def ^:private verbs
-  #{"assert" "unassert" "unassert_handle" "query" "argue" "matching"})
+  #{"assert" "unassert" "unassert_handle" "query" "argue" "matching" "run"})
 
 (def ^:private auth-statuses
   #{"authenticated" "missing" "invalid" "binding_missing" "fork_unavailable"})
@@ -214,7 +214,15 @@
              "pattern_edn" (normalize-edn (:pattern input))
              "context_edn" (normalize-edn (:context input))
              "asserted_only" (:asserted-only input)
-             "limit" limit}))]
+             "limit" limit})
+
+          "run"
+          (let [{:keys [program]} input]
+            (when-not (or (nil? program) (string? program))
+              (schema-error "run program must be a string or nil"
+                            {:class (str (class program))}))
+            {"tag" verb
+             "program" program}))]
     normalized))
 
 (defn untrusted-input
@@ -276,6 +284,13 @@
         (require-boolean (get input "asserted_only") "asserted_only")
         (when-not (or (nil? limit) (and (integer? limit) (pos? limit)))
           (schema-error "matching limit must be a positive integer or null"
+                        {:input input})))
+
+      "run"
+      (let [program (get input "program")]
+        (require-exact-keys input #{"tag" "program"} "run input")
+        (when-not (or (nil? program) (string? program))
+          (schema-error "run program must be a string or null"
                         {:input input})))
 
       "untrusted"
@@ -408,7 +423,16 @@
       (require-boolean (:truncated result) "truncated")
       {"tag" verb
        "row_count" (count (:rows result))
-       "truncated" (:truncated result)})))
+       "truncated" (:truncated result)})
+
+    "run"
+    (do
+      (when-not (sequential? (:reads result))
+        (schema-error "run reads must be sequential"
+                      {:value (:reads result)}))
+      {"tag" verb
+       "read_count" (count (:reads result))
+       "proven_count" (count (filter :proven (:reads result)))})))
 
 (defn- validate-result-summary [summary]
   (let [tag (get summary "tag")]
@@ -480,7 +504,15 @@
                        (not (neg? (get summary "row_count"))))
           (schema-error "row count must be a nonnegative integer"
                         {:summary summary}))
-        (require-boolean (get summary "truncated") "truncated")))))
+        (require-boolean (get summary "truncated") "truncated"))
+
+      "run"
+      (let [reads (get summary "read_count") proven (get summary "proven_count")]
+        (require-exact-keys summary #{"tag" "read_count" "proven_count"}
+                            "run result summary")
+        (when-not (and (integer? reads) (integer? proven) (<= 0 proven reads))
+          (schema-error "proven count must be from 0 to the read count"
+                        {:summary summary}))))))
 
 (defn completion
   "Construct an unstored Completion with one closed outcome variant."
